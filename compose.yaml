@@ -15,13 +15,20 @@ services:
       timeout: 3s
       retries: 5
 
-  adminer:                          # NEW: второй сервис
+  adminer:
     image: adminer
     ports:
       - "8080:8080"
-    depends_on:                     # NEW: запускать после postgres...
+    depends_on:
       postgres:
-        condition: service_healthy  #      ...и только когда он healthy
+        condition: service_healthy
+
+  generator:                        # NEW
+    build: ./generator              # собрать из generator/Dockerfile
+    environment:
+      INTERVAL_SEC: "10"
+    volumes:
+      - ./data/landing:/data/landing   # bind mount: относительный путь от compose.yaml
 
 volumes:
   pgdata:
