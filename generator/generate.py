@@ -5,7 +5,7 @@ from datetime import datetime, timezone       # NEW: timezone
 from pathlib import Path
 
 OUT = Path("/data/landing/kiln_readings.csv")
-INTERVAL_SEC = 5                              # NEW: пауза между строками
+INTERVAL_SEC = 2                              # NEW: пауза между строками
 
 while True:                                   # NEW: повторяй вечно
     row = {
