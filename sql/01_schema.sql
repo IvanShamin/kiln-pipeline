@@ -15,3 +15,24 @@ CREATE TABLE IF NOT EXISTS raw.kiln_readings (
     loaded_at   timestamptz NOT NULL DEFAULT now(),  -- когда загрузили
     PRIMARY KEY (source_file, row_num)  -- "адрес" строки = защита от повторной загрузки
 );
+
+-- staging: типизировано, только годные строки, одна строка на (ts, kiln)
+CREATE TABLE IF NOT EXISTS staging.kiln_readings (
+    ts          timestamptz  NOT NULL,
+    kiln        text         NOT NULL,
+    temp_c      numeric(6,1) NOT NULL,
+    o2_pct      numeric(5,2) NOT NULL,
+    kg_h        numeric(7,1) NOT NULL,
+    source_file text         NOT NULL,   -- откуда пришла (для отладки)
+    row_num     integer      NOT NULL,
+    PRIMARY KEY (ts, kiln)               -- "дубль в данных" = тот же момент, та же печь
+);
+
+-- rejects: что отбросили и почему
+CREATE TABLE IF NOT EXISTS staging.rejects (
+    source_file text        NOT NULL,
+    row_num     integer     NOT NULL,
+    reason      text        NOT NULL,
+    rejected_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (source_file, row_num)   -- одну строку не отбрасываем дважды
+);
