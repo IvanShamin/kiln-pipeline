@@ -49,3 +49,18 @@ CREATE TABLE IF NOT EXISTS mart.kiln_hourly (
     updated_at  timestamptz  NOT NULL,   -- когда строка пересчитана
     PRIMARY KEY (hour, kiln)
 );
+
+-- raw: сводки старой системы, как пришли
+CREATE TABLE IF NOT EXISTS raw.legacy_kiln_daily (
+    source_file  text        NOT NULL,
+    row_num      integer     NOT NULL,
+    day          text,
+    kiln         text,
+    frit_code    text,
+    run_hours    text,
+    output_kg    text,
+    avg_temp_c   text,
+    downtime_min text,
+    loaded_at    timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (source_file, row_num)
+);
