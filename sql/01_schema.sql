@@ -116,3 +116,29 @@ CREATE TABLE IF NOT EXISTS staging.lab_samples (
     source_file  text         NOT NULL,
     row_num      integer      NOT NULL
 );
+
+-- mart: выпуск по дням за всю историю (legacy + мешки)
+CREATE TABLE IF NOT EXISTS mart.kiln_daily (
+    day          date         NOT NULL,
+    kiln         text         NOT NULL,
+    source       text         NOT NULL,   -- 'legacy' | 'bags'
+    output_kg    integer      NOT NULL,
+    bags         integer,                 -- NULL для legacy
+    run_hours    numeric(5,2),            -- NULL для эпохи мешков
+    downtime_min integer,                 -- NULL для эпохи мешков
+    avg_temp_c   numeric(6,1),            -- NULL для эпохи мешков
+    PRIMARY KEY (day, kiln)
+);
+
+-- mart: качество по дням (с 2024)
+CREATE TABLE IF NOT EXISTS mart.quality_daily (
+    day                  date         NOT NULL,
+    kiln                 text         NOT NULL,
+    bags                 integer      NOT NULL,
+    samples              integer      NOT NULL,
+    fail_pct             numeric(5,2),          -- по цифрам (spec_ok)
+    avg_color_de         numeric(4,2),
+    pass_but_out_of_spec integer      NOT NULL, -- опасно
+    fail_but_in_spec     integer      NOT NULL, -- дорого
+    PRIMARY KEY (day, kiln)
+);

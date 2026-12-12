@@ -10,6 +10,7 @@ TRANSFORMS = [
     Path("/sql/02_staging_legacy.sql"),
     Path("/sql/02_staging_bags.sql"),
     Path("/sql/03_mart.sql"),
+    Path("/sql/04_mart_daily.sql"),
 ]
 STAGING_TABLES = ["staging.kiln_readings", "staging.legacy_kiln_daily",
                   "staging.bags", "staging.lab_samples"]
