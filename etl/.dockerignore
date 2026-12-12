@@ -1,0 +1,6 @@
+# не отправлять в build context
+*.bin
+*.csv
+.env
+__pycache__/
+.venv/

@@ -9,7 +9,7 @@ services:
       - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./sql:/docker-entrypoint-initdb.d:ro    # NEW: init-скрипты, :ro = только чтение
+      - ./sql:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "${POSTGRES_USER}", "-d", "${POSTGRES_DB}"]
       interval: 5s
@@ -30,6 +30,21 @@ services:
       INTERVAL_SEC: "10"
     volumes:
       - ./data/landing:/data/landing
+
+  etl:                                  # NEW
+    build: ./etl
+    profiles: ["etl"]                   # НЕ запускать при "up -d", только вручную
+    environment:                        # стандартные имена, psycopg читает их сам
+      PGHOST: postgres                  # имя сервиса, не localhost!
+      PGPORT: "5432"
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB}
+    volumes:
+      - ./data/landing:/data/landing:ro   # ETL только читает источник
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 volumes:
   pgdata:
