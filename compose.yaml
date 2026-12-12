@@ -9,6 +9,11 @@ services:
       - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:                                                 # NEW
+      test: ["CMD", "pg_isready", "-U", "${POSTGRES_USER}", "-d", "${POSTGRES_DB}"]
+      interval: 5s      # проверять каждые 5 секунд
+      timeout: 3s       # ответ дольше 3 с = провал
+      retries: 5        # 5 провалов подряд = unhealthy
 
 volumes:
   pgdata:
