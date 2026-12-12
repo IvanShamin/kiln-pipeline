@@ -42,6 +42,7 @@ services:
       PGDATABASE: ${POSTGRES_DB}
     volumes:
       - ./data/landing:/data/landing:ro   # ETL только читает источник
+      - ./sql:/sql:ro                      # SQL-трансформации
     depends_on:
       postgres:
         condition: service_healthy
