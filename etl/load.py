@@ -5,7 +5,7 @@ import pandas as pd
 import psycopg
 
 LANDING = Path("/data/landing")
-TRANSFORMS = [Path("/sql/02_staging.sql"), Path("/sql/03_mart.sql")]
+TRANSFORMS = [Path("/sql/02_staging.sql"), Path("/sql/02_staging_legacy.sql"), Path("/sql/03_mart.sql")]
 
 # NEW: какие файлы бывают -> в какую raw-таблицу -> какие колонки ожидаем
 SOURCES = {

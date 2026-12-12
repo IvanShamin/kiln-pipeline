@@ -64,3 +64,17 @@ CREATE TABLE IF NOT EXISTS raw.legacy_kiln_daily (
     loaded_at    timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (source_file, row_num)
 );
+
+-- staging: сводки старой системы, типизировано
+CREATE TABLE IF NOT EXISTS staging.legacy_kiln_daily (
+    day          date         NOT NULL,
+    kiln         text         NOT NULL,
+    frit_code    text         NOT NULL,
+    run_hours    numeric(5,2) NOT NULL,
+    output_kg    integer      NOT NULL,
+    avg_temp_c   numeric(6,1),            -- NULL = печь не работала (это не брак)
+    downtime_min integer      NOT NULL,
+    source_file  text         NOT NULL,
+    row_num      integer      NOT NULL,
+    PRIMARY KEY (day, kiln)
+);
