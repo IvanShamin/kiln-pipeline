@@ -78,3 +78,41 @@ CREATE TABLE IF NOT EXISTS staging.legacy_kiln_daily (
     row_num      integer      NOT NULL,
     PRIMARY KEY (day, kiln)
 );
+
+-- raw: новая система, как пришло
+CREATE TABLE IF NOT EXISTS raw.bags (
+    source_file text NOT NULL, row_num integer NOT NULL,
+    bag_id text, kiln text, frit_code text, filled_at text, weight_kg text,
+    loaded_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (source_file, row_num)
+);
+CREATE TABLE IF NOT EXISTS raw.lab_samples (
+    source_file text NOT NULL, row_num integer NOT NULL,
+    bag_id text, sampled_at text, moisture_pct text, d50_um text,
+    color_de text, viscosity_s text, result text,
+    loaded_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (source_file, row_num)
+);
+
+-- staging: мешки и пробы
+CREATE TABLE IF NOT EXISTS staging.bags (
+    bag_id      text         PRIMARY KEY,
+    kiln        text         NOT NULL,
+    frit_code   text         NOT NULL,
+    filled_at   timestamptz  NOT NULL,
+    weight_kg   numeric(6,1) NOT NULL,
+    source_file text         NOT NULL,
+    row_num     integer      NOT NULL
+);
+CREATE TABLE IF NOT EXISTS staging.lab_samples (
+    bag_id       text         PRIMARY KEY REFERENCES staging.bags (bag_id),
+    sampled_at   timestamptz  NOT NULL,
+    moisture_pct numeric(4,2) NOT NULL,
+    d50_um       numeric(4,1) NOT NULL,
+    color_de     numeric(4,2) NOT NULL,
+    viscosity_s  numeric(4,1) NOT NULL,
+    result       text         NOT NULL,   -- что записал лаборант
+    spec_ok      boolean      NOT NULL,   -- что говорят цифры по нормам
+    source_file  text         NOT NULL,
+    row_num      integer      NOT NULL
+);
