@@ -8,6 +8,6 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY generate.py backfill_legacy.py ./
+COPY generate.py backfill_legacy.py backfill_bags.py ./
 
 CMD ["python", "generate.py"]
