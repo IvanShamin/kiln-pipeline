@@ -9,6 +9,7 @@ services:
       - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./sql:/docker-entrypoint-initdb.d:ro    # NEW: init-скрипты, :ro = только чтение
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "${POSTGRES_USER}", "-d", "${POSTGRES_DB}"]
       interval: 5s
@@ -23,12 +24,12 @@ services:
       postgres:
         condition: service_healthy
 
-  generator:                        # NEW
-    build: ./generator              # собрать из generator/Dockerfile
+  generator:
+    build: ./generator
     environment:
       INTERVAL_SEC: "10"
     volumes:
-      - ./data/landing:/data/landing   # bind mount: относительный путь от compose.yaml
+      - ./data/landing:/data/landing
 
 volumes:
   pgdata:
