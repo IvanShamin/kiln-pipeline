@@ -5,7 +5,7 @@ import pandas as pd
 import psycopg
 
 LANDING = Path("/data/landing")
-STAGING_SQL = Path("/sql/02_staging.sql")
+TRANSFORMS = [Path("/sql/02_staging.sql"), Path("/sql/03_mart.sql")]   # по порядку
 
 INSERT_SQL = """
     INSERT INTO raw.kiln_readings (source_file, row_num, ts, kiln, temp_c, o2_pct, kg_h)
@@ -35,17 +35,21 @@ with psycopg.connect() as conn, conn.cursor() as cur:
 
         print(f"[raw]      {path.name}: read={len(df)} inserted={inserted} skipped={len(df) - inserted}")
 
-    # --- 2. TRANSFORM: raw -> staging (SQL из файла) -----------------------
+    # --- 2. TRANSFORM: SQL-файлы по порядку ---------------------------------
     cur.execute("SELECT count(*) FROM staging.kiln_readings")
     stg_before = cur.fetchone()[0]
 
-    cur.execute(STAGING_SQL.read_text())        # выполнить весь 02_staging.sql
+    for sql_file in TRANSFORMS:                  # для каждого SQL-файла:
+        cur.execute(sql_file.read_text())        #   выполнить его целиком
+        print(f"[sql]      {sql_file.name}: ok")
 
     cur.execute("SELECT count(*) FROM staging.kiln_readings")
-    stg_inserted = cur.fetchone()[0] - stg_before
-    print(f"[staging]  inserted={stg_inserted}")
+    print(f"[staging]  inserted={cur.fetchone()[0] - stg_before}")
 
-    # --- 3. LOG: брак ЭТОГО запуска (rejected_at = начало транзакции) -------
+    cur.execute("SELECT count(*) FROM mart.kiln_hourly WHERE updated_at = now()")
+    print(f"[mart]     hours upserted={cur.fetchone()[0]}")
+
+    # --- 3. LOG: брак ЭТОГО запуска ----------------------------------------
     cur.execute("""
         SELECT reason, count(*) FROM staging.rejects
         WHERE rejected_at = now()

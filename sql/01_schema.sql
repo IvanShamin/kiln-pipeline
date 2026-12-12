@@ -36,3 +36,16 @@ CREATE TABLE IF NOT EXISTS staging.rejects (
     rejected_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (source_file, row_num)   -- одну строку не отбрасываем дважды
 );
+
+-- mart: почасовые агрегаты по печам для дашборда
+CREATE TABLE IF NOT EXISTS mart.kiln_hourly (
+    hour        timestamptz  NOT NULL,   -- начало часа, UTC
+    kiln        text         NOT NULL,
+    readings    integer      NOT NULL,   -- сколько годных показаний за час
+    avg_temp_c  numeric(6,1) NOT NULL,
+    min_temp_c  numeric(6,1) NOT NULL,
+    max_temp_c  numeric(6,1) NOT NULL,
+    avg_kg_h    numeric(7,1) NOT NULL,
+    updated_at  timestamptz  NOT NULL,   -- когда строка пересчитана
+    PRIMARY KEY (hour, kiln)
+);
