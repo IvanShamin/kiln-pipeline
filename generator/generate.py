@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 # ===== настройки из окружения =====
-OUT = Path(os.getenv("OUT", "/data/landing/kiln_readings_v2.csv"))
+OUT_DIR = Path(os.getenv("OUT_DIR", "/data/landing"))
 INTERVAL_SEC = float(os.getenv("INTERVAL_SEC", "10"))
 DIRT_RATE = float(os.getenv("DIRT_RATE", "0.01"))
 SEED = os.getenv("SEED")
@@ -95,14 +95,16 @@ def dirty(row):
 def main():
     states = {k: new_kiln_state() for k in KILNS}   # память каждой печи
     while True:
-        ts = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        now = datetime.now(timezone.utc)
+        ts = now.isoformat(timespec="seconds")
+        out = OUT_DIR / f"kiln_readings_v2_{now:%Y%m%d%H}.csv"   # новый файл каждый час
         rows = []
         for kiln in KILNS:                           # КАЖДАЯ печь в каждый тик
             row = {"ts": ts, "kiln": kiln, **step(states[kiln])}
             rows.extend(dirty(row))
 
-        new_file = not OUT.exists()
-        with OUT.open("a", newline="") as f:
+        new_file = not out.exists()
+        with out.open("a", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=FIELDS)
             if new_file:
                 writer.writeheader()
