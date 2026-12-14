@@ -39,6 +39,17 @@ SOURCES = {
     ),
 }
 
+# журнал файлов: какой размер файла мы уже видели и загрузили
+FILE_LOG_GET = "SELECT size_bytes FROM raw.file_log WHERE source_file = %s"
+FILE_LOG_PUT = """
+    INSERT INTO raw.file_log (source_file, size_bytes, rows_loaded)
+    VALUES (%s, %s, %s)
+    ON CONFLICT (source_file) DO UPDATE
+    SET size_bytes = EXCLUDED.size_bytes,
+        rows_loaded = EXCLUDED.rows_loaded,
+        updated_at = now()
+"""
+
 print(f"=== ETL start {datetime.now(timezone.utc).isoformat(timespec='seconds')} ===")
 
 with psycopg.connect() as conn, conn.cursor() as cur:
@@ -55,6 +66,17 @@ with psycopg.connect() as conn, conn.cursor() as cur:
 
         for path in sorted(LANDING.glob(pattern)):
             known.add(path.name)
+
+            # дешёвая проверка БЕЗ чтения файла: размер на диске vs журнал
+            size = path.stat().st_size
+            cur.execute(FILE_LOG_GET, (path.name,))
+            logged = cur.fetchone()
+            if logged and logged[0] == size:            # файл не менялся
+                continue                                #   -> даже не открываем
+            if logged and size < logged[0]:             # файл УМЕНЬШИЛСЯ
+                print(f"[error]    {path.name}: shrank {logged[0]} -> {size} bytes, replaced? -> skipped")
+                continue
+
             df = pd.read_csv(path, dtype=str, keep_default_na=False)
 
             if list(df.columns) != columns:
@@ -63,18 +85,22 @@ with psycopg.connect() as conn, conn.cursor() as cur:
 
             cur.execute(count_sql, (path.name,))
             before = cur.fetchone()[0]
-            if before == len(df):                       # файл уже загружен целиком
-                continue                                #   -> не тратим время
+            if len(df) < before:                        # строк меньше, чем уже загружено
+                print(f"[error]    {path.name}: {len(df)} rows in file < {before} in raw, replaced? -> skipped")
+                continue
 
-            rows = []
-            for i, r in df.iloc[before:].iterrows():
-                values = [r[c] for c in columns]
-                rows.append(tuple([path.name, i + 1] + values))
+            if len(df) > before:                        # есть новые строки -> только их
+                rows = []
+                for i, r in df.iloc[before:].iterrows():
+                    values = [r[c] for c in columns]
+                    rows.append(tuple([path.name, i + 1] + values))
 
-            cur.executemany(insert_sql, rows)
-            cur.execute(count_sql, (path.name,))
-            inserted = cur.fetchone()[0] - before
-            print(f"[raw]      {path.name}: read={len(df)} new={len(rows)} inserted={inserted} skipped={len(rows) - inserted}")
+                cur.executemany(insert_sql, rows)
+                cur.execute(count_sql, (path.name,))
+                inserted = cur.fetchone()[0] - before
+                print(f"[raw]      {path.name}: read={len(df)} new={len(rows)} inserted={inserted} skipped={len(rows) - inserted}")
+
+            cur.execute(FILE_LOG_PUT, (path.name, size, len(df)))   # запомнить размер
 
     for path in sorted(LANDING.glob("*.csv")):
         if path.name not in known:
