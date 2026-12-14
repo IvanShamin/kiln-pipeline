@@ -17,9 +17,13 @@ STAGING_TABLES = ["staging.kiln_readings", "staging.legacy_kiln_daily",
 
 # какие файлы бывают -> в какую raw-таблицу -> какие колонки ожидаем
 SOURCES = {
-    "kiln_readings*.csv": (
+    "kiln_readings.csv": (
         "raw.kiln_readings",
         ["ts", "kiln", "temp_c", "o2_pct", "kg_h"],
+    ),
+    "kiln_readings_v2*.csv": (
+        "raw.kiln_readings",
+        ["ts", "kiln", "feeder_hz", "kg_h", "gas_m3h", "temp_c", "o2_pct"],
     ),
     "legacy_kiln_daily_*.csv": (
         "raw.legacy_kiln_daily",
