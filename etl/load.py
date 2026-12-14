@@ -67,14 +67,14 @@ with psycopg.connect() as conn, conn.cursor() as cur:
                 continue                                #   -> не тратим время
 
             rows = []
-            for i, r in df.iterrows():
+            for i, r in df.iloc[before:].iterrows():
                 values = [r[c] for c in columns]
                 rows.append(tuple([path.name, i + 1] + values))
 
             cur.executemany(insert_sql, rows)
             cur.execute(count_sql, (path.name,))
             inserted = cur.fetchone()[0] - before
-            print(f"[raw]      {path.name}: read={len(df)} inserted={inserted} skipped={len(df) - inserted}")
+            print(f"[raw]      {path.name}: read={len(df)} new={len(rows)} inserted={inserted} skipped={len(rows) - inserted}")
 
     for path in sorted(LANDING.glob("*.csv")):
         if path.name not in known:
