@@ -1,5 +1,6 @@
 services:
   postgres:
+    restart: unless-stopped
     image: postgres:16
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
@@ -17,6 +18,7 @@ services:
       retries: 5
 
   adminer:
+    restart: unless-stopped
     image: adminer
     ports:
       - "8080:8080"
@@ -25,6 +27,7 @@ services:
         condition: service_healthy
 
   generator:
+    restart: unless-stopped
     build: ./generator
     environment:
       INTERVAL_SEC: "10"
@@ -48,6 +51,7 @@ services:
         condition: service_healthy
 
   metabase:
+    restart: unless-stopped
     image: metabase/metabase:latest
     ports:
       - "3000:3000"
