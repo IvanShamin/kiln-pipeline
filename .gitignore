@@ -12,3 +12,6 @@ __pycache__/
 *.pyc
 .venv/
 logs/
+
+# личный бриф обучения - не публикуем
+CLAUDE.md
