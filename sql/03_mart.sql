@@ -11,7 +11,8 @@ SELECT date_trunc('hour', ts)  AS hour,
        now()
 FROM staging.kiln_readings
 -- watermark: самый поздний час в mart (если mart пуст - считаем всё)
-WHERE ts >= (SELECT coalesce(max(hour), '-infinity') FROM mart.kiln_hourly)
+-- lookback 24 h: опоздавшие строки (буфер контроллера до 24 ч) пересчитают свои часы
+WHERE ts >= (SELECT coalesce(max(hour), '-infinity') FROM mart.kiln_hourly) - interval '24 hours'
 GROUP BY 1, 2
 ON CONFLICT (hour, kiln) DO UPDATE SET     -- строка за этот час уже есть -> обновить
     readings   = EXCLUDED.readings,
