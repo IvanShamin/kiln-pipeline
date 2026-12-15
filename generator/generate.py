@@ -2,13 +2,16 @@ import csv
 import os
 import random
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 # ===== настройки из окружения =====
 OUT_DIR = Path(os.getenv("OUT_DIR", "/data/landing"))
 INTERVAL_SEC = float(os.getenv("INTERVAL_SEC", "10"))
 DIRT_RATE = float(os.getenv("DIRT_RATE", "0.01"))
+# буфер контроллера: что не успели отправить, пока система лежала, досылаем потом
+BUFFER_MAX_H = float(os.getenv("BUFFER_MAX_H", "24"))   # ёмкость буфера, часов
+DRAIN_PER_TICK = int(os.getenv("DRAIN_PER_TICK", "5"))   # сколько старых тиков досылать за 1 живой
 SEED = os.getenv("SEED")
 if SEED is not None:
     random.seed(int(SEED))
@@ -92,25 +95,64 @@ def dirty(row):
     return [row]
 
 
+def write_tick(when, states):
+    """Посчитать один тик всех печей на момент when и дописать в файл ЕГО часа."""
+    ts = when.isoformat(timespec="seconds")
+    out = OUT_DIR / f"kiln_readings_v2_{when:%Y%m%d%H}.csv"   # новый файл каждый час
+    rows = []
+    for kiln in KILNS:                               # КАЖДАЯ печь в каждый тик
+        row = {"ts": ts, "kiln": kiln, **step(states[kiln])}
+        rows.extend(dirty(row))
+
+    new_file = not out.exists()
+    with out.open("a", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=FIELDS)
+        if new_file:
+            writer.writeheader()
+        writer.writerows(rows)
+    return ts
+
+
+def last_landing_ts():
+    """Последний ts, который генератор успел записать до остановки (или None)."""
+    for f in sorted(OUT_DIR.glob("kiln_readings_v2_*.csv"), reverse=True):
+        lines = f.read_text().strip().splitlines()
+        if len(lines) > 1:                           # есть хоть одна строка кроме заголовка
+            return datetime.fromisoformat(lines[-1].split(",")[0])
+    return None
+
+
 def main():
-    states = {k: new_kiln_state() for k in KILNS}   # память каждой печи
+    states = {k: new_kiln_state() for k in KILNS}   # память каждой печи (живые данные)
+    tick = timedelta(seconds=INTERVAL_SEC)
+
+    # --- буфер: какие тики мы "пропустили", пока были выключены ---
+    start = datetime.now(timezone.utc)
+    last = last_landing_ts()
+    backlog = []
+    if last is not None and start - last > 2 * tick:
+        oldest = max(last, start - timedelta(hours=BUFFER_MAX_H))  # буфер не бесконечный
+        if oldest > last:
+            print(f"[buffer]   down since {last:%Y-%m-%d %H:%M}, older than {BUFFER_MAX_H:g} h is lost")
+        t = oldest + tick
+        while t < start:
+            backlog.append(t)
+            t += tick
+        print(f"[buffer]   {len(backlog)} ticks to resend, {DRAIN_PER_TICK} per live tick")
+    buf_states = {k: new_kiln_state() for k in KILNS}   # отдельная "память" для прошлого
+
     while True:
-        now = datetime.now(timezone.utc)
-        ts = now.isoformat(timespec="seconds")
-        out = OUT_DIR / f"kiln_readings_v2_{now:%Y%m%d%H}.csv"   # новый файл каждый час
-        rows = []
-        for kiln in KILNS:                           # КАЖДАЯ печь в каждый тик
-            row = {"ts": ts, "kiln": kiln, **step(states[kiln])}
-            rows.extend(dirty(row))
+        ts = write_tick(datetime.now(timezone.utc), states)    # 1) сначала живые данные
 
-        new_file = not out.exists()
-        with out.open("a", newline="") as f:
-            writer = csv.DictWriter(f, fieldnames=FIELDS)
-            if new_file:
-                writer.writeheader()
-            writer.writerows(rows)
+        if backlog:                                             # 2) потом понемногу старые
+            for t in backlog[:DRAIN_PER_TICK]:
+                write_tick(t, buf_states)
+            del backlog[:DRAIN_PER_TICK]
+            if not backlog:
+                print("[buffer]   drained")
 
-        print(ts, " | ".join(f"{k} {states[k]['temp']:.0f}°C {states[k]['hz']:.0f}Hz" for k in KILNS))
+        print(ts, " | ".join(f"{k} {states[k]['temp']:.0f}°C {states[k]['hz']:.0f}Hz" for k in KILNS),
+              f"| backlog {len(backlog)}" if backlog else "")
         time.sleep(INTERVAL_SEC)
 
 
