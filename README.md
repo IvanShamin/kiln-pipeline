@@ -36,6 +36,7 @@ flowchart LR
 
 - **Idempotent, incremental loads.** A file manifest (`raw.file_log`) skips unchanged files by size without opening them and raises an error if a file *shrank* (replaced or truncated). For append-only files only the new rows are sent (row offset).
 - **Hourly file rotation** gives every landing file a unique, immutable name – so a restarted generator can never be mistaken for an old file.
+- **Late-arriving data.** While the pipeline is down, the generator buffers readings (24 h capacity, like a kiln controller) and re-sends them after live data. A plain watermark froze those older hours half-empty; the hourly mart now recomputes from *watermark − 24 h*, a lookback equal to the buffer capacity. `checks/mart_vs_staging_3h.sql` reconciles mart against staging hour by hour.
 - **Schema evolution.** Generator v2 added `feeder_hz` and `gas_m3h`: an additive, idempotent migration (`ADD COLUMN IF NOT EXISTS`, nullable – `NULL` means "sensor did not exist yet"). It broke a view built on `SELECT *` (`CREATE OR REPLACE VIEW` cannot shift columns); fixed with `DROP` + `CREATE`, and the consumer was updated before the producer (deploy order).
 - **Reconciliation** at the seam between the legacy system and the bag data (~0.3 % difference), with the source shown in the chart.
 - **Honest metrics.** Weighted averages for fail %, output normalised by calendar days so a partial month does not look like a drop.
@@ -85,7 +86,6 @@ scripts/      run_etl.sh: cron wrapper (logs, retention, alert)
 
 ## Known limitations / next steps
 
-- **Late-arriving data:** `mart.kiln_hourly` recomputes only from its watermark, so rows arriving for older hours would not be re-aggregated. Fix: a lookback window.
 - Host cron only runs while the Mac is awake; a real deployment would use an orchestrator.
 - Metabase dashboards are not defined as code; `metabase:latest` is not pinned.
 - Optional: an external cloud source (Neon Postgres) for business data.
