@@ -122,6 +122,16 @@ def last_landing_ts():
     return None
 
 
+def missed_ticks(last, now, tick):
+    """Тики между last и now, которых никто не записал (не старше BUFFER_MAX_H)."""
+    oldest = max(last, now - timedelta(hours=BUFFER_MAX_H))
+    out, t = [], oldest + tick
+    while t < now:
+        out.append(t)
+        t += tick
+    return out
+
+
 def main():
     states = {k: new_kiln_state() for k in KILNS}   # память каждой печи (живые данные)
     tick = timedelta(seconds=INTERVAL_SEC)
@@ -131,18 +141,21 @@ def main():
     last = last_landing_ts()
     backlog = []
     if last is not None and start - last > 2 * tick:
-        oldest = max(last, start - timedelta(hours=BUFFER_MAX_H))  # буфер не бесконечный
-        if oldest > last:
+        if start - last > timedelta(hours=BUFFER_MAX_H):
             print(f"[buffer]   down since {last:%Y-%m-%d %H:%M}, older than {BUFFER_MAX_H:g} h is lost")
-        t = oldest + tick
-        while t < start:
-            backlog.append(t)
-            t += tick
+        backlog = missed_ticks(last, start, tick)
         print(f"[buffer]   {len(backlog)} ticks to resend, {DRAIN_PER_TICK} per live tick")
     buf_states = {k: new_kiln_state() for k in KILNS}   # отдельная "память" для прошлого
 
+    prev = None                                             # время предыдущего живого тика
     while True:
-        ts = write_tick(datetime.now(timezone.utc), states)    # 1) сначала живые данные
+        now = datetime.now(timezone.utc)
+        if prev is not None and now - prev > 2 * tick:        # часы прыгнули: процесс спал
+            gap = missed_ticks(prev, now, tick)
+            backlog.extend(gap)
+            print(f"[buffer]   clock jump {now - prev}, +{len(gap)} ticks")
+        ts = write_tick(now, states)                            # 1) сначала живые данные
+        prev = now
 
         if backlog:                                             # 2) потом понемногу старые
             for t in backlog[:DRAIN_PER_TICK]:
